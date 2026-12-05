@@ -25,24 +25,32 @@ const EMBROIDERY_OPTIONS = [
 		id: "branch-silver",
 		label: "Срібна гілочка",
 		src: "/images/embroidery-branch-silver.png",
+		cutoutSrc: "/images/embroidery-branch-silver-cutout.png",
+		pocketWidthClass: "w-[10.5%]",
 		widthClass: "w-[58px]",
 	},
 	{
 		id: "goose",
 		label: "Різдвяний гусак",
 		src: "/images/embroidery-goose.png",
+		cutoutSrc: "/images/embroidery-goose-cutout.png",
+		pocketWidthClass: "w-[8.2%]",
 		widthClass: "w-[48px]",
 	},
 	{
 		id: "pine",
 		label: "Хвойна гілка",
 		src: "/images/embroidery-pine.png",
+		cutoutSrc: "/images/embroidery-pine-cutout.png",
+		pocketWidthClass: "w-[11%]",
 		widthClass: "w-[64px]",
 	},
 	{
 		id: "tree",
 		label: "Ялинка",
 		src: "/images/embroidery-tree.png",
+		cutoutSrc: "/images/embroidery-tree-cutout.png",
+		pocketWidthClass: "w-[8.5%]",
 		widthClass: "w-[68px]",
 	},
 ] as const;
@@ -221,16 +229,27 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 				</nav>
 
 				<div className="md:grid md:grid-cols-12 md:items-start md:gap-10">
-					{/* Product Image */}
+					{/* Product Image with live pocket embroidery preview */}
 					<div className="md:col-span-6">
-						<div className="overflow-hidden bg-[#f5f5f4]">
+						<div className="relative overflow-hidden bg-[#f5f5f4]">
 							<img
-								src="/images/product-pajama-milk.png"
+								src="/images/product-pajama-milk-plain.png"
 								alt="Лляна піжама з кантом у молочному кольорі"
 								width={696}
 								height={1196}
 								className="aspect-[354/608] w-full object-cover"
 							/>
+							{activeEmbroidery ? (
+								<img
+									src={activeEmbroidery.cutoutSrc}
+									alt=""
+									aria-hidden="true"
+									className={cn(
+										"pointer-events-none absolute top-[41.3%] left-[37.8%] -translate-x-1/2 -translate-y-1/2 object-contain drop-shadow-[0_1px_1.5px_rgba(60,45,25,0.28)] transition-all duration-200 select-none",
+										activeEmbroidery.pocketWidthClass,
+									)}
+								/>
+							) : null}
 						</div>
 					</div>
 
