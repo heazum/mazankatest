@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { SiteHeader } from "~/components/site-header";
 import { cn } from "~/lib/utils";
@@ -41,13 +41,65 @@ const EMBROIDERY_OPTIONS = [
 	},
 	{
 		id: "tree",
-		label: "З вишивкою",
+		label: "Ялинка",
 		src: "/images/embroidery-tree.png",
 		widthClass: "w-[68px]",
 	},
 ] as const;
 
 const PRICE_UAH = 4600;
+const CART_STORAGE_KEY = "mazanka_cart_items";
+
+interface SwatchRowProps {
+	label: string;
+	selectedId: string;
+	onSelect: (id: string) => void;
+}
+
+function ColorSwatchRow({ label, selectedId, onSelect }: SwatchRowProps) {
+	const activeColor =
+		FABRIC_COLORS.find((c) => c.id === selectedId) ?? FABRIC_COLORS[3];
+
+	return (
+		<div>
+			<div className="flex items-center gap-3">
+				<span className="text-[16px] leading-[1.2] text-[#737373] uppercase">
+					{label}
+				</span>
+				<span className="inline-flex items-center gap-1.5 text-[12px] leading-[1.2] text-black">
+					<span
+						className="inline-block h-2.5 w-2.5 rounded-full border border-neutral-300"
+						style={{ backgroundColor: activeColor.hex }}
+					/>
+					{activeColor.name}
+				</span>
+			</div>
+
+			<div className="mt-2.5 flex flex-wrap items-center gap-[5px]">
+				{FABRIC_COLORS.map((color) => {
+					const isSelected = color.id === selectedId;
+					return (
+						<button
+							key={color.id}
+							type="button"
+							onClick={() => onSelect(color.id)}
+							title={color.name}
+							aria-label={`${label}: ${color.name}`}
+							aria-pressed={isSelected}
+							style={{ backgroundColor: color.hex }}
+							className={cn(
+								"h-[27px] w-[27px] cursor-pointer rounded-full transition-transform",
+								isSelected
+									? "ring-2 ring-black ring-offset-1"
+									: "hover:scale-105",
+							)}
+						/>
+					);
+				})}
+			</div>
+		</div>
+	);
+}
 
 export function meta({}: Route.MetaArgs) {
 	return [
@@ -74,26 +126,78 @@ export function loader({ params }: Route.LoaderArgs) {
 
 export default function ProductDetail(_props: Route.ComponentProps) {
 	const [colorMode, setColorMode] = useState<"single" | "mixed">("single");
-	const [selectedColor, setSelectedColor] = useState<string>("milk");
+	const [topColorId, setTopColorId] = useState<string>("milk");
+	const [bottomColorId, setBottomColorId] = useState<string>("sand");
 	const [selectedHeight, setSelectedHeight] = useState<string>("88-96 см");
 	const [selectedDrawstring, setSelectedDrawstring] =
 		useState<string>("З кулискою");
-	const [selectedEmbroidery, setSelectedEmbroidery] = useState<string>("tree");
-	const [addedNotice, setAddedNotice] = useState(false);
+	const [selectedEmbroidery, setSelectedEmbroidery] = useState<string | null>(
+		"tree",
+	);
+	const [cartCount, setCartCount] = useState<number>(0);
+	const [addedNotice, setAddedNotice] = useState<string | null>(null);
 
-	const activeColor =
-		FABRIC_COLORS.find((c) => c.id === selectedColor) ?? FABRIC_COLORS[3];
-	const activeEmbroidery =
-		EMBROIDERY_OPTIONS.find((e) => e.id === selectedEmbroidery) ??
-		EMBROIDERY_OPTIONS[3];
+	useEffect(() => {
+		try {
+			const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+			if (raw) {
+				const parsed = JSON.parse(raw);
+				if (Array.isArray(parsed)) setCartCount(parsed.length);
+			}
+		} catch {
+			// Ignore storage access issues
+		}
+	}, []);
+
+	const topColor =
+		FABRIC_COLORS.find((c) => c.id === topColorId) ?? FABRIC_COLORS[3];
+	const bottomColor =
+		FABRIC_COLORS.find((c) => c.id === bottomColorId) ?? FABRIC_COLORS[5];
+	const activeEmbroidery = EMBROIDERY_OPTIONS.find(
+		(e) => e.id === selectedEmbroidery,
+	);
 
 	function handleAddToCart() {
-		setAddedNotice(true);
+		const colorLabel =
+			colorMode === "single"
+				? topColor.name
+				: `${topColor.name} / ${bottomColor.name}`;
+		const embroideryLabel = activeEmbroidery
+			? `вишивка «${activeEmbroidery.label}»`
+			: "без вишивки";
+
+		const item = {
+			slug: "lnyana-pizhama-z-kantom",
+			title: "Лляна піжама з кантом",
+			price: PRICE_UAH,
+			colorMode,
+			topColor: topColor.name,
+			bottomColor: colorMode === "mixed" ? bottomColor.name : topColor.name,
+			height: selectedHeight,
+			drawstring: selectedDrawstring,
+			embroidery: activeEmbroidery?.label ?? "Без вишивки",
+			addedAt: new Date().toISOString(),
+		};
+
+		try {
+			const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+			const existing = raw ? JSON.parse(raw) : [];
+			const next = Array.isArray(existing) ? [...existing, item] : [item];
+			window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
+			window.dispatchEvent(new CustomEvent("mazanka:cart-updated"));
+			setCartCount(next.length);
+		} catch {
+			setCartCount((prev) => prev + 1);
+		}
+
+		setAddedNotice(
+			`${colorLabel}, ${selectedHeight}, ${selectedDrawstring.toLowerCase()}, ${embroideryLabel}`,
+		);
 	}
 
 	return (
 		<div className="min-h-screen bg-white text-[#0f172a]">
-			<SiteHeader />
+			<SiteHeader cartCount={cartCount} />
 
 			<main className="mx-auto max-w-[430px] px-[18px] pb-12 md:max-w-5xl md:px-6">
 				{/* Breadcrumbs */}
@@ -147,8 +251,9 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 							<button
 								type="button"
 								onClick={() => setColorMode("single")}
+								aria-pressed={colorMode === "single"}
 								className={cn(
-									"h-[44px] text-[12px] font-normal transition-colors",
+									"h-[44px] cursor-pointer text-[12px] font-normal transition-colors",
 									colorMode === "single"
 										? "bg-[#b1b2b5] text-[#0f172a]"
 										: "border-2 border-[#b1b2b5] bg-white text-[#0f172a] hover:bg-neutral-50",
@@ -159,8 +264,9 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 							<button
 								type="button"
 								onClick={() => setColorMode("mixed")}
+								aria-pressed={colorMode === "mixed"}
 								className={cn(
-									"h-[44px] text-[12px] font-normal transition-colors",
+									"h-[44px] cursor-pointer text-[12px] font-normal transition-colors",
 									colorMode === "mixed"
 										? "bg-[#b1b2b5] text-[#0f172a]"
 										: "border-2 border-[#b1b2b5] bg-white text-[#0f172a] hover:bg-neutral-50",
@@ -170,38 +276,23 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 							</button>
 						</div>
 
-						{/* Fabric color */}
-						<div className="mt-5">
-							<div className="flex items-baseline gap-3">
-								<span className="text-[16px] leading-[1.2] text-[#737373] uppercase">
-									КОЛІР ТКАНИНИ
-								</span>
-								<span className="text-[12px] leading-[1.2] text-black">
-									{activeColor.name}
-								</span>
-							</div>
+						{/* Fabric color(s) */}
+						<div className="mt-5 space-y-4">
+							<ColorSwatchRow
+								label={
+									colorMode === "single" ? "КОЛІР ТКАНИНИ" : "КОЛІР ВЕРХУ"
+								}
+								selectedId={topColorId}
+								onSelect={setTopColorId}
+							/>
 
-							<div className="mt-2.5 flex flex-wrap items-center gap-[5px]">
-								{FABRIC_COLORS.map((color) => {
-									const isSelected = color.id === selectedColor;
-									return (
-										<button
-											key={color.id}
-											type="button"
-											onClick={() => setSelectedColor(color.id)}
-											aria-label={color.name}
-											aria-pressed={isSelected}
-											style={{ backgroundColor: color.hex }}
-											className={cn(
-												"h-[27px] w-[27px] rounded-full transition-transform",
-												isSelected
-													? "ring-2 ring-black ring-offset-1"
-													: "hover:scale-105",
-											)}
-										/>
-									);
-								})}
-							</div>
+							{colorMode === "mixed" ? (
+								<ColorSwatchRow
+									label="КОЛІР НИЗУ"
+									selectedId={bottomColorId}
+									onSelect={setBottomColorId}
+								/>
+							) : null}
 						</div>
 
 						{/* Height */}
@@ -223,8 +314,9 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 											key={size}
 											type="button"
 											onClick={() => setSelectedHeight(size)}
+											aria-pressed={isSelected}
 											className={cn(
-												"h-[33px] w-[85px] text-[12px] font-normal text-[#0f172a] transition-colors",
+												"h-[33px] w-[85px] cursor-pointer text-[12px] font-normal text-[#0f172a] transition-colors",
 												isSelected
 													? "border-2 border-[#b1b2b5] bg-[#b1b2b5]"
 													: "border-2 border-[#b1b2b5] bg-white hover:bg-neutral-50",
@@ -256,8 +348,9 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 											key={option}
 											type="button"
 											onClick={() => setSelectedDrawstring(option)}
+											aria-pressed={isSelected}
 											className={cn(
-												"h-[44px] text-[12px] font-normal text-[#0f172a] transition-colors",
+												"h-[44px] cursor-pointer text-[12px] font-normal text-[#0f172a] transition-colors",
 												isSelected
 													? "bg-[#b1b2b5]"
 													: "border-2 border-[#b1b2b5] bg-white hover:bg-neutral-50",
@@ -272,13 +365,27 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 
 						{/* Embroidery */}
 						<div className="mt-5">
-							<div className="flex items-baseline gap-3">
-								<span className="text-[16px] leading-[1.2] text-[#737373] uppercase">
-									ВИШИВКА
-								</span>
-								<span className="text-[12px] leading-[1.2] text-[#0f172a]">
-									{activeEmbroidery.label}
-								</span>
+							<div className="flex items-baseline justify-between gap-3">
+								<div className="flex items-baseline gap-3">
+									<span className="text-[16px] leading-[1.2] text-[#737373] uppercase">
+										ВИШИВКА
+									</span>
+									<span className="text-[12px] leading-[1.2] text-[#0f172a]">
+										{activeEmbroidery
+											? `З вишивкою · ${activeEmbroidery.label}`
+											: "Без вишивки"}
+									</span>
+								</div>
+
+								{selectedEmbroidery !== null ? (
+									<button
+										type="button"
+										onClick={() => setSelectedEmbroidery(null)}
+										className="cursor-pointer text-[11px] text-[#737373] underline underline-offset-2 hover:text-[#0f172a]"
+									>
+										Без вишивки
+									</button>
+								) : null}
 							</div>
 
 							<div className="mt-2 flex items-center gap-2">
@@ -288,11 +395,16 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 										<button
 											key={item.id}
 											type="button"
-											onClick={() => setSelectedEmbroidery(item.id)}
+											onClick={() =>
+												setSelectedEmbroidery((prev) =>
+													prev === item.id ? null : item.id,
+												)
+											}
+											title={item.label}
 											aria-label={item.label}
 											aria-pressed={isSelected}
 											className={cn(
-												"flex h-[90px] items-center justify-center bg-white p-1 transition-all",
+												"flex h-[90px] cursor-pointer items-center justify-center bg-white p-1 transition-all",
 												item.widthClass,
 												isSelected
 													? "border border-black"
@@ -314,22 +426,19 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 						<button
 							type="button"
 							onClick={handleAddToCart}
-							className="mt-5 flex h-[49px] w-full items-center justify-center bg-[#b1b2b5] text-[18px] font-normal tracking-[0.02em] text-[#0f172a] uppercase transition-opacity hover:opacity-90"
+							className="mt-5 flex h-[49px] w-full cursor-pointer items-center justify-center bg-[#b1b2b5] text-[18px] font-normal tracking-[0.02em] text-[#0f172a] uppercase transition-opacity hover:opacity-90"
 						>
 							ДОДАТИ В КОШИК | {PRICE_UAH} ₴
 						</button>
 
 						{addedNotice ? (
-							<div className="mt-3 flex items-center justify-between border border-[#b1b2b5] bg-neutral-50 px-3 py-2 text-xs text-[#0f172a]">
-								<span>
-									Додано: {activeColor.name}, {selectedHeight},{" "}
-									{selectedDrawstring.toLowerCase()}
-								</span>
+							<div className="mt-3 flex items-center justify-between gap-2 border border-[#b1b2b5] bg-neutral-50 px-3 py-2 text-xs text-[#0f172a]">
+								<span>Додано в кошик: {addedNotice}</span>
 								<Link
 									to="/checkout"
-									className="font-medium underline underline-offset-2"
+									className="shrink-0 font-medium underline underline-offset-2"
 								>
-									До кошика
+									Оформити
 								</Link>
 							</div>
 						) : null}

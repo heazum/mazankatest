@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 const MENU_LINKS = [
@@ -13,9 +13,32 @@ const MENU_LINKS = [
 	{ to: "/info/delivery", label: "Доставка і догляд" },
 ];
 
+const CART_STORAGE_KEY = "mazanka_cart_items";
+
 /** Storefront header matching the Mazanka Penpot mockup. */
-export function SiteHeader() {
+export function SiteHeader({ cartCount }: { cartCount?: number }) {
 	const [menuOpen, setMenuOpen] = useState(false);
+	const [storedCount, setStoredCount] = useState(0);
+
+	useEffect(() => {
+		const readCount = () => {
+			try {
+				const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+				if (raw) {
+					const parsed = JSON.parse(raw);
+					if (Array.isArray(parsed)) setStoredCount(parsed.length);
+				}
+			} catch {
+				// Ignore storage access issues
+			}
+		};
+
+		readCount();
+		window.addEventListener("mazanka:cart-updated", readCount);
+		return () => window.removeEventListener("mazanka:cart-updated", readCount);
+	}, []);
+
+	const badgeCount = cartCount ?? storedCount;
 
 	return (
 		<header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs">
@@ -25,7 +48,7 @@ export function SiteHeader() {
 					onClick={() => setMenuOpen((prev) => !prev)}
 					aria-label={menuOpen ? "Закрити меню" : "Відкрити меню"}
 					aria-expanded={menuOpen}
-					className="flex h-8 w-8 items-center justify-center text-black transition-opacity hover:opacity-70"
+					className="flex h-8 w-8 cursor-pointer items-center justify-center text-black transition-opacity hover:opacity-70"
 				>
 					{menuOpen ? (
 						<X className="h-5 w-5" strokeWidth={1.5} />
@@ -125,7 +148,7 @@ export function SiteHeader() {
 					<Link
 						to="/checkout"
 						aria-label="Кошик"
-						className="flex h-7 w-7 items-center justify-center text-black transition-opacity hover:opacity-70"
+						className="relative flex h-7 w-7 items-center justify-center text-black transition-opacity hover:opacity-70"
 					>
 						<svg
 							width="22"
@@ -148,6 +171,11 @@ export function SiteHeader() {
 								strokeLinecap="round"
 							/>
 						</svg>
+						{badgeCount > 0 ? (
+							<span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0f172a] px-1 text-[10px] leading-none text-white">
+								{badgeCount}
+							</span>
+						) : null}
 					</Link>
 				</div>
 			</div>
