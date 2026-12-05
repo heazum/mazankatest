@@ -4,7 +4,7 @@ import { SiteHeader } from "./site-header";
 const NAV_LINKS = [
 	{ to: "/", label: "Вітрина" },
 	{ to: "/group/kids", label: "Дитячий одяг" },
-	{ to: "/product/lnyana-pizhama-z-kantom", label: "Лляна піжама з кантом" },
+	{ to: "/product/lnyana-pizhama-z-kantom", label: "Дитяча лляна піжама" },
 	{ to: "/sale", label: "Акції" },
 	{ to: "/embroidery", label: "Індивідуальна вишивка" },
 	{ to: "/checkout", label: "Оформлення" },

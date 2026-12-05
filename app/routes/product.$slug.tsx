@@ -1,72 +1,37 @@
+import { Heart } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { data, Link } from "react-router";
+import { PajamaPreview } from "~/components/pajama-preview";
 import { SiteHeader } from "~/components/site-header";
+import {
+	buildFavoriteId,
+	readFavorites,
+	toggleFavorite,
+} from "~/lib/account";
+import { addToCart, formatPriceUah, getCartTotals, readCart } from "~/lib/cart";
+import {
+	fetchStorefrontProduct,
+	type StorefrontColorOption,
+} from "~/lib/catalog.server";
+import { MILK_COLOR_HEX } from "~/lib/pajama-colors";
+import { createSupabaseServerClient } from "~/lib/supabase.server";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/product.$slug";
 
-const FABRIC_COLORS = [
-	{ id: "chocolate", name: "Шоколадний", hex: "#6e4c2e" },
-	{ id: "mist", name: "Сіро-блакитний", hex: "#9198a9" },
-	{ id: "bordeaux", name: "Бордовий", hex: "#6c292a" },
-	{ id: "milk", name: "Молочний", hex: "#fbecdc" },
-	{ id: "olive", name: "Оливковий", hex: "#76683e" },
-	{ id: "sand", name: "Бежевий", hex: "#e9d5c0" },
-	{ id: "denim", name: "Димчасто-синій", hex: "#838ba0" },
-	{ id: "pine", name: "Хвойний", hex: "#303c2d" },
-	{ id: "navy", name: "Темно-синій", hex: "#373d54" },
-] as const;
-
-const HEIGHT_OPTIONS = ["76-88 см", "88-96 см", "96-104 см"] as const;
-
-const DRAWSTRING_OPTIONS = ["З кулискою", "Без кулиски"] as const;
-
-const EMBROIDERY_OPTIONS = [
-	{
-		id: "branch-silver",
-		label: "Срібна гілочка",
-		src: "/images/embroidery-branch-silver.png",
-		cutoutSrc: "/images/embroidery-branch-silver-cutout.png",
-		pocketWidthClass: "w-[10.5%]",
-		widthClass: "w-[58px]",
-	},
-	{
-		id: "goose",
-		label: "Різдвяний гусак",
-		src: "/images/embroidery-goose.png",
-		cutoutSrc: "/images/embroidery-goose-cutout.png",
-		pocketWidthClass: "w-[8.2%]",
-		widthClass: "w-[48px]",
-	},
-	{
-		id: "pine",
-		label: "Хвойна гілка",
-		src: "/images/embroidery-pine.png",
-		cutoutSrc: "/images/embroidery-pine-cutout.png",
-		pocketWidthClass: "w-[11%]",
-		widthClass: "w-[64px]",
-	},
-	{
-		id: "tree",
-		label: "Ялинка",
-		src: "/images/embroidery-tree.png",
-		cutoutSrc: "/images/embroidery-tree-cutout.png",
-		pocketWidthClass: "w-[8.5%]",
-		widthClass: "w-[68px]",
-	},
-] as const;
-
-const PRICE_UAH = 4600;
-const CART_STORAGE_KEY = "mazanka_cart_items";
-
 interface SwatchRowProps {
 	label: string;
+	colors: StorefrontColorOption[];
 	selectedId: string;
 	onSelect: (id: string) => void;
 }
 
-function ColorSwatchRow({ label, selectedId, onSelect }: SwatchRowProps) {
-	const activeColor =
-		FABRIC_COLORS.find((c) => c.id === selectedId) ?? FABRIC_COLORS[3];
+function ColorSwatchRow({
+	label,
+	colors,
+	selectedId,
+	onSelect,
+}: SwatchRowProps) {
+	const activeColor = colors.find((c) => c.id === selectedId) ?? colors[0];
 
 	return (
 		<div>
@@ -74,17 +39,19 @@ function ColorSwatchRow({ label, selectedId, onSelect }: SwatchRowProps) {
 				<span className="text-[16px] leading-[1.2] text-[#737373] uppercase">
 					{label}
 				</span>
-				<span className="inline-flex items-center gap-1.5 text-[12px] leading-[1.2] text-black">
-					<span
-						className="inline-block h-2.5 w-2.5 rounded-full border border-neutral-300"
-						style={{ backgroundColor: activeColor.hex }}
-					/>
-					{activeColor.name}
-				</span>
+				{activeColor ? (
+					<span className="inline-flex items-center gap-1.5 text-[12px] leading-[1.2] text-black">
+						<span
+							className="inline-block h-2.5 w-2.5 rounded-full border border-neutral-300"
+							style={{ backgroundColor: activeColor.hex }}
+						/>
+						{activeColor.name}
+					</span>
+				) : null}
 			</div>
 
 			<div className="mt-2.5 flex flex-wrap items-center gap-[5px]">
-				{FABRIC_COLORS.map((color) => {
+				{colors.map((color) => {
 					const isSelected = color.id === selectedId;
 					return (
 						<button
@@ -109,15 +76,20 @@ function ColorSwatchRow({ label, selectedId, onSelect }: SwatchRowProps) {
 	);
 }
 
-export function meta({}: Route.MetaArgs) {
+export function meta({ data: loaderData }: Route.MetaArgs) {
+	const name = loaderData?.product?.name ?? "Дитяча лляна піжама";
+	const price = loaderData?.product?.price ?? 4600;
+	const description =
+		loaderData?.product?.description ??
+		"Дитяча лляна піжама ручної роботи. Натуральний льон, вибір кольору, зросту та індивідуальної вишивки.";
+
 	return [
-		{ title: "Лляна піжама з кантом — MAZANKA" },
+		{ title: `${name} — MAZANKA` },
 		{
 			name: "description",
-			content:
-				"Дитяча лляна піжама з кантом ручної роботи. Натуральний льон, вибір кольору, зросту та індивідуальної вишивки.",
+			content: description,
 		},
-		{ property: "og:title", content: "Лляна піжама з кантом — 4 600 ₴" },
+		{ property: "og:title", content: `${name} — ${formatPriceUah(price)}` },
 		{
 			property: "og:description",
 			content:
@@ -128,42 +100,74 @@ export function meta({}: Route.MetaArgs) {
 	];
 }
 
-export function loader({ params }: Route.LoaderArgs) {
-	return { slug: params.slug };
+export async function loader({ request, params, context }: Route.LoaderArgs) {
+	const { supabase, headers } = createSupabaseServerClient(request, context);
+	const product = await fetchStorefrontProduct(supabase, params.slug);
+	return data({ product }, { headers });
 }
 
-export default function ProductDetail(_props: Route.ComponentProps) {
+export default function ProductDetail({ loaderData }: Route.ComponentProps) {
+	const { product } = loaderData;
 	const [colorMode, setColorMode] = useState<"single" | "mixed">("single");
 	const [topColorId, setTopColorId] = useState<string>("milk");
 	const [bottomColorId, setBottomColorId] = useState<string>("sand");
-	const [selectedHeight, setSelectedHeight] = useState<string>("88-96 см");
-	const [selectedDrawstring, setSelectedDrawstring] =
-		useState<string>("З кулискою");
-	const [selectedEmbroidery, setSelectedEmbroidery] = useState<string | null>(
-		"tree",
+	const [selectedHeight, setSelectedHeight] = useState<string>(
+		product.heights[1] ?? product.heights[0] ?? "88-96 см",
 	);
+	const drawstringLabel = product.hasDrawstring
+		? "З кулискою"
+		: "Без кулиски";
+	const [selectedEmbroidery, setSelectedEmbroidery] = useState<string | null>(
+		product.embroideries[3]?.id ?? product.embroideries[0]?.id ?? "tree",
+	);
+	// Color try-on on the product photo (temporarily hidden from UI)
+	// const [aiRecolorEnabled, setAiRecolorEnabled] = useState(false);
 	const [cartCount, setCartCount] = useState<number>(0);
 	const [addedNotice, setAddedNotice] = useState<string | null>(null);
+	const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
 
 	useEffect(() => {
-		try {
-			const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-			if (raw) {
-				const parsed = JSON.parse(raw);
-				if (Array.isArray(parsed)) setCartCount(parsed.length);
-			}
-		} catch {
-			// Ignore storage access issues
-		}
+		setAddedNotice(null);
+	}, [product.slug]);
+
+	useEffect(() => {
+		setCartCount(getCartTotals(readCart()).count);
+		const syncFavs = () =>
+			setFavoriteIds(new Set(readFavorites().map((f) => f.id)));
+		syncFavs();
+		window.addEventListener("mazanka:favorites-updated", syncFavs);
+		return () =>
+			window.removeEventListener("mazanka:favorites-updated", syncFavs);
 	}, []);
 
 	const topColor =
-		FABRIC_COLORS.find((c) => c.id === topColorId) ?? FABRIC_COLORS[3];
+		product.colors.find((c) => c.id === topColorId) ?? product.colors[0];
 	const bottomColor =
-		FABRIC_COLORS.find((c) => c.id === bottomColorId) ?? FABRIC_COLORS[5];
-	const activeEmbroidery = EMBROIDERY_OPTIONS.find(
+		product.colors.find((c) => c.id === bottomColorId) ?? product.colors[0];
+	// const previewBottomHex =
+	// 	colorMode === "single" ? topColor.hex : bottomColor.hex;
+	const activeEmbroidery = product.embroideries.find(
 		(e) => e.id === selectedEmbroidery,
 	);
+
+	const currentFavoriteConfig = {
+		slug: product.slug,
+		title: product.name,
+		price: product.price,
+		colorMode,
+		topColor: topColor.name,
+		bottomColor: colorMode === "mixed" ? bottomColor.name : topColor.name,
+		height: selectedHeight,
+		drawstring: drawstringLabel,
+		embroidery: activeEmbroidery?.label ?? "Без вишивки",
+		embroideryId: activeEmbroidery?.id ?? null,
+	};
+	const isFavorited = favoriteIds.has(buildFavoriteId(currentFavoriteConfig));
+
+	function handleToggleFavorite() {
+		const { items } = toggleFavorite(currentFavoriteConfig);
+		setFavoriteIds(new Set(items.map((f) => f.id)));
+	}
 
 	function handleAddToCart() {
 		const colorLabel =
@@ -174,33 +178,21 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 			? `вишивка «${activeEmbroidery.label}»`
 			: "без вишивки";
 
-		const item = {
-			slug: "lnyana-pizhama-z-kantom",
-			title: "Лляна піжама з кантом",
-			price: PRICE_UAH,
+		const nextItems = addToCart({
+			slug: product.slug,
+			title: product.name,
+			price: product.price,
 			colorMode,
 			topColor: topColor.name,
 			bottomColor: colorMode === "mixed" ? bottomColor.name : topColor.name,
 			height: selectedHeight,
-			drawstring: selectedDrawstring,
+			drawstring: drawstringLabel,
 			embroidery: activeEmbroidery?.label ?? "Без вишивки",
-			addedAt: new Date().toISOString(),
-		};
+			embroideryId: activeEmbroidery?.id ?? null,
+		});
 
-		try {
-			const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-			const existing = raw ? JSON.parse(raw) : [];
-			const next = Array.isArray(existing) ? [...existing, item] : [item];
-			window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next));
-			window.dispatchEvent(new CustomEvent("mazanka:cart-updated"));
-			setCartCount(next.length);
-		} catch {
-			setCartCount((prev) => prev + 1);
-		}
-
-		setAddedNotice(
-			`${colorLabel}, ${selectedHeight}, ${selectedDrawstring.toLowerCase()}, ${embroideryLabel}`,
-		);
+		setCartCount(getCartTotals(nextItems).count);
+		setAddedNotice(`${colorLabel}, ${selectedHeight}, ${embroideryLabel}`);
 	}
 
 	return (
@@ -225,45 +217,63 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 						Дитячий
 					</Link>
 					{" / "}
-					<span>Піжама</span>
+					<span>{product.name}</span>
 				</nav>
 
 				<div className="md:grid md:grid-cols-12 md:items-start md:gap-10">
-					{/* Product Image with live pocket embroidery preview */}
+					{/* Product Image with optional AI recoloring & live pocket embroidery preview */}
 					<div className="md:col-span-6">
-						<div className="relative overflow-hidden bg-[#f5f5f4]">
-							<img
-								src="/images/product-pajama-milk-plain.png"
-								alt="Лляна піжама з кантом у молочному кольорі"
-								width={696}
-								height={1196}
-								className="aspect-[354/608] w-full object-cover"
-							/>
-							{activeEmbroidery ? (
-								<img
-									src={activeEmbroidery.cutoutSrc}
-									alt=""
-									aria-hidden="true"
-									className={cn(
-										"pointer-events-none absolute top-[41.3%] left-[37.8%] -translate-x-1/2 -translate-y-1/2 object-contain drop-shadow-[0_1px_1.5px_rgba(60,45,25,0.28)] transition-all duration-200 select-none",
-										activeEmbroidery.pocketWidthClass,
-									)}
-								/>
-							) : null}
-						</div>
+						{/* Recoloring logic kept ready when checkbox is re-enabled:
+							topHex={aiRecolorEnabled ? topColor.hex : MILK_COLOR_HEX}
+							bottomHex={aiRecolorEnabled ? previewBottomHex : MILK_COLOR_HEX}
+						*/}
+						<PajamaPreview
+							topHex={MILK_COLOR_HEX}
+							bottomHex={MILK_COLOR_HEX}
+							embroideryId={selectedEmbroidery}
+							hasDrawstring={product.hasDrawstring}
+							alt={`${product.name} (${topColor.name})`}
+							className="aspect-[354/608] w-full"
+						/>
 					</div>
 
 					{/* Details & Configurator */}
 					<div className="mt-4 md:col-span-6 md:mt-0">
-						<p className="text-[16px] leading-[1.2] tracking-[0.02em] text-[#737373] uppercase">
-							ПІЖАМИ
-						</p>
+						<div className="flex items-center justify-between gap-2">
+							<p className="text-[16px] leading-[1.2] tracking-[0.02em] text-[#737373] uppercase">
+								{product.groupName}
+							</p>
+							<button
+								type="button"
+								onClick={handleToggleFavorite}
+								aria-pressed={isFavorited}
+								className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[#0f172a] transition-opacity hover:opacity-75"
+							>
+								<Heart
+									className={cn(
+										"h-4 w-4 transition-colors",
+										isFavorited
+											? "fill-[#6c292a] text-[#6c292a]"
+											: "text-[#0f172a]",
+									)}
+									strokeWidth={1.5}
+								/>
+								<span>{isFavorited ? "В обраному" : "Додати в обране"}</span>
+							</button>
+						</div>
 						<h1 className="mt-1 font-serif text-[30px] leading-[1.18] font-normal text-[#0f172a]">
-							Лляна піжама з кантом
+							{product.name}
 						</h1>
-						<p className="mt-1 font-serif text-[18px] leading-[1.2] text-black">
-							4 600 ₴
-						</p>
+						<div className="mt-1 flex items-baseline gap-3">
+							<p className="font-serif text-[18px] leading-[1.2] text-black">
+								{formatPriceUah(product.price)}
+							</p>
+							{product.artikul ? (
+								<span className="text-[11px] text-[#737373]">
+									Арт. {product.artikul}
+								</span>
+							) : null}
+						</div>
 
 						{/* Color mode */}
 						<div className="mt-4 grid grid-cols-2 gap-3">
@@ -301,6 +311,7 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 								label={
 									colorMode === "single" ? "КОЛІР ТКАНИНИ" : "КОЛІР ВЕРХУ"
 								}
+								colors={product.colors}
 								selectedId={topColorId}
 								onSelect={setTopColorId}
 							/>
@@ -308,10 +319,23 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 							{colorMode === "mixed" ? (
 								<ColorSwatchRow
 									label="КОЛІР НИЗУ"
+									colors={product.colors}
 									selectedId={bottomColorId}
 									onSelect={setBottomColorId}
 								/>
 							) : null}
+
+							{/* Color try-on checkbox kept in code for future re-enabling:
+							<label className="inline-flex cursor-pointer items-center gap-2 pt-0.5 text-[12px] text-[#737373] select-none hover:text-[#0f172a]">
+								<input
+									type="checkbox"
+									checked={aiRecolorEnabled}
+									onChange={(e) => setAiRecolorEnabled(e.target.checked)}
+									className="h-4 w-4 cursor-pointer accent-[#0f172a]"
+								/>
+								<span>Приміряти колір на фото</span>
+							</label>
+							*/}
 						</div>
 
 						{/* Height */}
@@ -326,7 +350,7 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 							</div>
 
 							<div className="mt-2 flex flex-wrap gap-[5px]">
-								{HEIGHT_OPTIONS.map((size) => {
+								{product.heights.map((size) => {
 									const isSelected = size === selectedHeight;
 									return (
 										<button
@@ -342,40 +366,6 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 											)}
 										>
 											{size}
-										</button>
-									);
-								})}
-							</div>
-						</div>
-
-						{/* Drawstring */}
-						<div className="mt-5">
-							<div className="flex items-baseline gap-3">
-								<span className="text-[16px] leading-[1.2] text-[#737373] uppercase">
-									КУЛИСКА
-								</span>
-								<span className="text-[12px] leading-[1.2] text-[#0f172a]">
-									{selectedDrawstring}
-								</span>
-							</div>
-
-							<div className="mt-2 grid grid-cols-2 gap-3">
-								{DRAWSTRING_OPTIONS.map((option) => {
-									const isSelected = option === selectedDrawstring;
-									return (
-										<button
-											key={option}
-											type="button"
-											onClick={() => setSelectedDrawstring(option)}
-											aria-pressed={isSelected}
-											className={cn(
-												"h-[44px] cursor-pointer text-[12px] font-normal text-[#0f172a] transition-colors",
-												isSelected
-													? "bg-[#b1b2b5]"
-													: "border-2 border-[#b1b2b5] bg-white hover:bg-neutral-50",
-											)}
-										>
-											{option}
 										</button>
 									);
 								})}
@@ -408,7 +398,7 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 							</div>
 
 							<div className="mt-2 flex items-center gap-2">
-								{EMBROIDERY_OPTIONS.map((item) => {
+								{product.embroideries.map((item) => {
 									const isSelected = item.id === selectedEmbroidery;
 									return (
 										<button
@@ -447,17 +437,17 @@ export default function ProductDetail(_props: Route.ComponentProps) {
 							onClick={handleAddToCart}
 							className="mt-5 flex h-[49px] w-full cursor-pointer items-center justify-center bg-[#b1b2b5] text-[18px] font-normal tracking-[0.02em] text-[#0f172a] uppercase transition-opacity hover:opacity-90"
 						>
-							ДОДАТИ В КОШИК | {PRICE_UAH} ₴
+							ДОДАТИ В КОШИК | {formatPriceUah(product.price)}
 						</button>
 
 						{addedNotice ? (
 							<div className="mt-3 flex items-center justify-between gap-2 border border-[#b1b2b5] bg-neutral-50 px-3 py-2 text-xs text-[#0f172a]">
 								<span>Додано в кошик: {addedNotice}</span>
 								<Link
-									to="/checkout"
+									to="/cart"
 									className="shrink-0 font-medium underline underline-offset-2"
 								>
-									Оформити
+									Перейти в кошик
 								</Link>
 							</div>
 						) : null}

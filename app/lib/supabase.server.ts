@@ -4,7 +4,9 @@ import {
 	parseCookieHeader,
 	serializeCookieHeader,
 } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppLoadContext } from "react-router";
+import type { Database } from "./database.types";
 
 /**
  * Create a per-request Supabase SSR client bound to Cloudflare Workers env and HTTP cookies.
@@ -57,7 +59,7 @@ export function createSupabaseServerClient(
 				}
 			},
 		},
-	});
+	}) as unknown as SupabaseClient<Database>;
 
 	return { supabase, headers };
 }

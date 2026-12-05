@@ -1,47 +1,225 @@
-import { X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { getCartTotals, readCart } from "~/lib/cart";
+import { cn } from "~/lib/utils";
 
-const MENU_LINKS = [
-	{ to: "/", label: "Головна" },
-	{ to: "/group/women", label: "Жіночий одяг" },
-	{ to: "/group/kids", label: "Дитячий одяг" },
-	{ to: "/group/textile", label: "Домашній текстиль" },
-	{ to: "/product/lnyana-pizhama-z-kantom", label: "Лляна піжама з кантом" },
-	{ to: "/sale", label: "Акції" },
-	{ to: "/embroidery", label: "Індивідуальна вишивка" },
-	{ to: "/info/delivery", label: "Доставка і догляд" },
+interface CatalogNode {
+	id: string;
+	label: string;
+	to?: string;
+	children?: CatalogNode[];
+}
+
+const CATALOG_TREE: CatalogNode[] = [
+	{
+		id: "clothing",
+		label: "Одяг",
+		children: [
+			{
+				id: "women",
+				label: "Жіночий",
+				children: [
+					{ id: "women-dresses", label: "Сукні", to: "/group/women-dresses" },
+					{ id: "women-shirts", label: "Сорочки", to: "/group/women-shirts" },
+					{ id: "women-pajamas", label: "Піжами", to: "/group/women" },
+				],
+			},
+			{
+				id: "kids",
+				label: "Дитячий",
+				children: [
+					{
+						id: "kids-pajamas",
+						label: "Піжами",
+						children: [
+							{
+								id: "kids-pajama-drawstring",
+								label: "Піжама з куліскою",
+								to: "/product/lnyana-pizhama-z-kantom",
+							},
+							{
+								id: "kids-pajama-straight",
+								label: "Лляна піжама",
+								to: "/product/lnyana-pizhama",
+							},
+							{
+								id: "kids-shirts",
+								label: "Сорочки",
+								to: "/group/kids-shirts",
+							},
+							{
+								id: "kids-pants",
+								label: "Штани",
+								to: "/group/kids-pants",
+							},
+						],
+					},
+				],
+			},
+		],
+	},
+	{
+		id: "textile",
+		label: "Домашній текстиль",
+		children: [
+			{ id: "textile-all", label: "Увесь текстиль", to: "/group/textile" },
+			{ id: "textile-table", label: "Скатертини та серветки", to: "/group/textile" },
+		],
+	},
 ];
 
-const CART_STORAGE_KEY = "mazanka_cart_items";
+const DRAWER_FOOTER_LINKS = [
+	{ to: "/sale", label: "Акції" },
+	{ to: "/embroidery", label: "Індивідуальна вишивка" },
+	{ to: "/account", label: "Особистий кабінет" },
+	{ to: "/cart", label: "Кошик" },
+];
+
+const INITIAL_EXPANDED_IDS = ["clothing", "kids", "kids-pajamas"];
+
+function CatalogBranch({
+	nodes,
+	depth,
+	expandedIds,
+	onToggle,
+	onNavigate,
+}: {
+	nodes: CatalogNode[];
+	depth: number;
+	expandedIds: Set<string>;
+	onToggle: (id: string) => void;
+	onNavigate: () => void;
+}) {
+	return (
+		<ul
+			className={cn(
+				depth === 0
+					? "space-y-4"
+					: "mt-3 ml-1 space-y-3 border-l border-[#e7e2da] pl-5",
+			)}
+		>
+			{nodes.map((node) => {
+				const hasChildren = Boolean(node.children?.length);
+				const isExpanded = expandedIds.has(node.id);
+
+				const labelStyle =
+					depth === 0
+						? "font-serif text-[26px] leading-[1.2] text-[#0f172a]"
+						: depth === 1
+							? "font-serif text-[21px] leading-[1.2] text-[#0f172a]"
+							: depth === 2
+								? "text-[15px] font-medium leading-[1.3] text-[#0f172a]"
+								: "text-[14px] leading-[1.3] text-[#4a4a4a]";
+
+				if (hasChildren) {
+					return (
+						<li key={node.id}>
+							<button
+								type="button"
+								onClick={() => onToggle(node.id)}
+								aria-expanded={isExpanded}
+								className="flex w-full cursor-pointer items-center justify-between py-0.5 text-left transition-opacity hover:opacity-75"
+							>
+								<span className={labelStyle}>{node.label}</span>
+								{isExpanded ? (
+									<ChevronUp
+										className="h-4 w-4 shrink-0 text-[#0f172a]"
+										strokeWidth={1.3}
+									/>
+								) : (
+									<ChevronDown
+										className="h-4 w-4 shrink-0 text-[#0f172a]"
+										strokeWidth={1.3}
+									/>
+								)}
+							</button>
+
+							{isExpanded && node.children ? (
+								<CatalogBranch
+									nodes={node.children}
+									depth={depth + 1}
+									expandedIds={expandedIds}
+									onToggle={onToggle}
+									onNavigate={onNavigate}
+								/>
+							) : null}
+						</li>
+					);
+				}
+
+				return (
+					<li key={node.id}>
+						<Link
+							to={node.to ?? "/group/all"}
+							onClick={onNavigate}
+							className="flex items-center justify-between py-0.5 transition-opacity hover:opacity-75"
+						>
+							<span className={labelStyle}>{node.label}</span>
+							<ArrowRight
+								className="h-3.5 w-3.5 shrink-0 text-[#9ca3af]"
+								strokeWidth={1.4}
+							/>
+						</Link>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
 
 /** Storefront header matching the Mazanka Penpot mockup. */
 export function SiteHeader({ cartCount }: { cartCount?: number }) {
 	const [menuOpen, setMenuOpen] = useState(false);
+	const [expandedIds, setExpandedIds] = useState<Set<string>>(
+		() => new Set(INITIAL_EXPANDED_IDS),
+	);
 	const [storedCount, setStoredCount] = useState(0);
 
 	useEffect(() => {
-		const readCount = () => {
-			try {
-				const raw = window.localStorage.getItem(CART_STORAGE_KEY);
-				if (raw) {
-					const parsed = JSON.parse(raw);
-					if (Array.isArray(parsed)) setStoredCount(parsed.length);
-				}
-			} catch {
-				// Ignore storage access issues
-			}
+		const syncCount = () => {
+			setStoredCount(getCartTotals(readCart()).count);
 		};
 
-		readCount();
-		window.addEventListener("mazanka:cart-updated", readCount);
-		return () => window.removeEventListener("mazanka:cart-updated", readCount);
+		syncCount();
+		window.addEventListener("mazanka:cart-updated", syncCount);
+		return () => window.removeEventListener("mazanka:cart-updated", syncCount);
 	}, []);
+
+	useEffect(() => {
+		if (!menuOpen) return;
+
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setMenuOpen(false);
+			}
+		};
+		const prevOverflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		window.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.body.style.overflow = prevOverflow;
+			window.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [menuOpen]);
+
+	function toggleNode(id: string) {
+		setExpandedIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(id)) {
+				next.delete(id);
+			} else {
+				next.add(id);
+			}
+			return next;
+		});
+	}
 
 	const badgeCount = cartCount ?? storedCount;
 
 	return (
-		<header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs">
+		<>
+			<header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs">
 			<div className="mx-auto flex max-w-[430px] items-center justify-between px-3 pt-3 pb-2 md:max-w-5xl md:px-6">
 				<button
 					type="button"
@@ -146,7 +324,7 @@ export function SiteHeader({ cartCount }: { cartCount?: number }) {
 					</Link>
 
 					<Link
-						to="/checkout"
+						to="/cart"
 						aria-label="Кошик"
 						className="relative flex h-7 w-7 items-center justify-center text-black transition-opacity hover:opacity-70"
 					>
@@ -180,26 +358,68 @@ export function SiteHeader({ cartCount }: { cartCount?: number }) {
 				</div>
 			</div>
 
+			</header>
+
 			{menuOpen ? (
-				<nav
-					aria-label="Головне меню"
-					className="border-y border-neutral-200 bg-white"
-				>
-					<ul className="mx-auto grid max-w-[430px] gap-1 px-4 py-3 md:max-w-5xl md:grid-cols-4 md:px-6">
-						{MENU_LINKS.map((item) => (
-							<li key={item.to}>
-								<Link
-									to={item.to}
-									onClick={() => setMenuOpen(false)}
-									className="block py-1.5 text-sm text-[#0f172a] transition-colors hover:text-[#737373]"
-								>
-									{item.label}
-								</Link>
-							</li>
-						))}
-					</ul>
-				</nav>
+				<div className="fixed inset-0 z-50 flex">
+					<aside
+						role="dialog"
+						aria-modal="true"
+						aria-label="Каталог"
+						className="flex h-full w-[310px] max-w-[88vw] flex-col bg-white shadow-xl sm:w-[340px]"
+					>
+						<div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+							<span className="text-[11px] tracking-[0.2em] text-[#737373] uppercase">
+								КАТАЛОГ
+							</span>
+							<button
+								type="button"
+								onClick={() => setMenuOpen(false)}
+								aria-label="Закрити каталог"
+								className="flex h-8 w-8 cursor-pointer items-center justify-center text-[#0f172a] transition-opacity hover:opacity-70"
+							>
+								<X className="h-5 w-5" strokeWidth={1.25} />
+							</button>
+						</div>
+
+						<nav
+							aria-label="Головне меню каталогу"
+							className="flex-1 overflow-y-auto px-6 py-5"
+						>
+							<CatalogBranch
+								nodes={CATALOG_TREE}
+								depth={0}
+								expandedIds={expandedIds}
+								onToggle={toggleNode}
+								onNavigate={() => setMenuOpen(false)}
+							/>
+
+							<div className="mt-7 border-t border-neutral-200 pt-4">
+								<ul className="space-y-2.5">
+									{DRAWER_FOOTER_LINKS.map((item) => (
+										<li key={item.to}>
+											<Link
+												to={item.to}
+												onClick={() => setMenuOpen(false)}
+												className="block text-[13px] text-[#737373] transition-colors hover:text-[#0f172a]"
+											>
+												{item.label}
+											</Link>
+										</li>
+									))}
+								</ul>
+							</div>
+						</nav>
+					</aside>
+
+					<button
+						type="button"
+						aria-label="Закрити меню"
+						onClick={() => setMenuOpen(false)}
+						className="flex-1 cursor-default bg-black/25"
+					/>
+				</div>
 			) : null}
-		</header>
+		</>
 	);
 }
