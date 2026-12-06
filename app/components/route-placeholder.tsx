@@ -32,7 +32,7 @@ export function RoutePlaceholder({
 		<div className="min-h-screen bg-white text-[#0f172a]">
 			<SiteHeader />
 
-			<main className="mx-auto flex max-w-[430px] flex-col gap-6 px-[18px] py-8 md:max-w-4xl md:px-6">
+			<main className="mx-auto flex w-full max-w-[430px] flex-col gap-6 px-[18px] py-8 md:max-w-none md:px-10 lg:px-14">
 				<header className="space-y-2 border-b border-neutral-200 pb-6">
 					<p className="font-mono text-xs uppercase tracking-wider text-[#737373]">
 						{path}

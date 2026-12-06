@@ -220,7 +220,7 @@ export function SiteHeader({ cartCount }: { cartCount?: number }) {
 	return (
 		<>
 			<header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs">
-			<div className="mx-auto flex max-w-[430px] items-center justify-between px-3 pt-3 pb-2 md:max-w-5xl md:px-6">
+			<div className="mx-auto flex w-full max-w-[430px] items-center justify-between px-3 pt-3 pb-2 md:max-w-none md:px-10 lg:px-14">
 				<button
 					type="button"
 					onClick={() => setMenuOpen((prev) => !prev)}

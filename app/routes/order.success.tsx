@@ -44,7 +44,7 @@ export default function OrderSuccessPage() {
 		<div className="min-h-screen bg-white text-[#0f172a]">
 			<SiteHeader />
 
-			<main className="mx-auto max-w-[430px] px-[16px] py-8 md:max-w-2xl md:px-6">
+			<main className="mx-auto w-full max-w-[430px] px-[16px] py-8 md:max-w-none md:px-10 lg:px-14">
 				<p className="text-[12px] tracking-wider text-[#737373] uppercase">
 					СТАТУС: {order?.status ?? "ОФОРМЛЕНО"}
 				</p>

@@ -1,4 +1,4 @@
-import { Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { useEffect, useState } from "react";
 import { data, Link } from "react-router";
 import { PajamaPreview } from "~/components/pajama-preview";
@@ -125,9 +125,11 @@ export default function ProductDetail({ loaderData }: Route.ComponentProps) {
 	const [cartCount, setCartCount] = useState<number>(0);
 	const [addedNotice, setAddedNotice] = useState<string | null>(null);
 	const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+	const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
 
 	useEffect(() => {
 		setAddedNotice(null);
+		setActiveImageIndex(0);
 	}, [product.slug]);
 
 	useEffect(() => {
@@ -199,7 +201,7 @@ export default function ProductDetail({ loaderData }: Route.ComponentProps) {
 		<div className="min-h-screen bg-white text-[#0f172a]">
 			<SiteHeader cartCount={cartCount} />
 
-			<main className="mx-auto max-w-[430px] px-[18px] pb-12 md:max-w-5xl md:px-6">
+			<main className="mx-auto w-full max-w-[430px] px-[18px] pb-12 md:max-w-none md:px-10 lg:px-14">
 				{/* Breadcrumbs */}
 				<nav
 					aria-label="Хлібні крихти"
@@ -220,25 +222,108 @@ export default function ProductDetail({ loaderData }: Route.ComponentProps) {
 					<span>{product.name}</span>
 				</nav>
 
-				<div className="md:grid md:grid-cols-12 md:items-start md:gap-10">
-					{/* Product Image with optional AI recoloring & live pocket embroidery preview */}
-					<div className="md:col-span-6">
-						{/* Recoloring logic kept ready when checkbox is re-enabled:
-							topHex={aiRecolorEnabled ? topColor.hex : MILK_COLOR_HEX}
-							bottomHex={aiRecolorEnabled ? previewBottomHex : MILK_COLOR_HEX}
-						*/}
-						<PajamaPreview
-							topHex={MILK_COLOR_HEX}
-							bottomHex={MILK_COLOR_HEX}
-							embroideryId={selectedEmbroidery}
-							hasDrawstring={product.hasDrawstring}
-							alt={`${product.name} (${topColor.name})`}
-							className="aspect-[354/608] w-full"
-						/>
+				<div className="md:grid md:grid-cols-12 md:items-start md:gap-10 lg:gap-14">
+					{/* Product Image Gallery with live pocket embroidery preview */}
+					<div className="md:col-span-6 lg:col-span-5">
+						<div className="relative">
+							{activeImageIndex === 0 ? (
+								/* Recoloring logic kept ready when checkbox is re-enabled:
+									topHex={aiRecolorEnabled ? topColor.hex : MILK_COLOR_HEX}
+									bottomHex={aiRecolorEnabled ? previewBottomHex : MILK_COLOR_HEX}
+								*/
+								<PajamaPreview
+									topHex={MILK_COLOR_HEX}
+									bottomHex={MILK_COLOR_HEX}
+									embroideryId={selectedEmbroidery}
+									hasDrawstring={product.hasDrawstring}
+									alt={`${product.name} (${topColor.name})`}
+									className="aspect-[354/608] w-full"
+								/>
+							) : (
+								<div className="aspect-[354/608] w-full overflow-hidden bg-[#f5f5f4]">
+									<img
+										src={
+											product.images[activeImageIndex] ?? product.images[0]
+										}
+										alt={`${product.name} — фото ${activeImageIndex + 1}`}
+										className="h-full w-full object-cover"
+									/>
+								</div>
+							)}
+
+							{product.images.length > 1 ? (
+								<>
+									<button
+										type="button"
+										onClick={() =>
+											setActiveImageIndex((prev) =>
+												prev === 0 ? product.images.length - 1 : prev - 1,
+											)
+										}
+										aria-label="Попереднє фото"
+										className="absolute top-1/2 left-2.5 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/85 text-[#0f172a] shadow-sm transition-colors hover:bg-white"
+									>
+										<ChevronLeft className="h-4 w-4" strokeWidth={1.6} />
+									</button>
+									<button
+										type="button"
+										onClick={() =>
+											setActiveImageIndex((prev) =>
+												(prev + 1) % product.images.length,
+											)
+										}
+										aria-label="Наступне фото"
+										className="absolute top-1/2 right-2.5 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/85 text-[#0f172a] shadow-sm transition-colors hover:bg-white"
+									>
+										<ChevronRight className="h-4 w-4" strokeWidth={1.6} />
+									</button>
+								</>
+							) : null}
+						</div>
+
+						{product.images.length > 1 ? (
+							<div className="mt-2.5 flex items-center gap-2">
+								{product.images.map((imgSrc, idx) => {
+									const isActive = idx === activeImageIndex;
+									return (
+										<button
+											key={imgSrc}
+											type="button"
+											onClick={() => setActiveImageIndex(idx)}
+											aria-label={`Фото ${idx + 1}`}
+											aria-pressed={isActive}
+											className={cn(
+												"w-[54px] cursor-pointer overflow-hidden border transition-all",
+												isActive
+													? "border-black ring-1 ring-black"
+													: "border-neutral-200 opacity-75 hover:opacity-100",
+											)}
+										>
+											{idx === 0 ? (
+												<PajamaPreview
+													topHex={MILK_COLOR_HEX}
+													bottomHex={MILK_COLOR_HEX}
+													embroideryId={selectedEmbroidery}
+													hasDrawstring={product.hasDrawstring}
+													alt={`${product.name} — мініатюра 1`}
+													className="aspect-[354/608] w-full"
+												/>
+											) : (
+												<img
+													src={imgSrc}
+													alt={`${product.name} — мініатюра ${idx + 1}`}
+													className="aspect-[354/608] w-full object-cover"
+												/>
+											)}
+										</button>
+									);
+								})}
+							</div>
+						) : null}
 					</div>
 
 					{/* Details & Configurator */}
-					<div className="mt-4 md:col-span-6 md:mt-0">
+					<div className="mt-4 md:col-span-6 md:mt-0 lg:col-span-7">
 						<div className="flex items-center justify-between gap-2">
 							<p className="text-[16px] leading-[1.2] tracking-[0.02em] text-[#737373] uppercase">
 								{product.groupName}
@@ -404,11 +489,12 @@ export default function ProductDetail({ loaderData }: Route.ComponentProps) {
 										<button
 											key={item.id}
 											type="button"
-											onClick={() =>
+											onClick={() => {
 												setSelectedEmbroidery((prev) =>
 													prev === item.id ? null : item.id,
-												)
-											}
+												);
+												setActiveImageIndex(0);
+											}}
 											title={item.label}
 											aria-label={item.label}
 											aria-pressed={isSelected}

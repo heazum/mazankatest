@@ -52,7 +52,7 @@ export default function GroupCatalog({ loaderData }: Route.ComponentProps) {
 		<div className="min-h-screen bg-white text-[#0f172a]">
 			<SiteHeader />
 
-			<main className="mx-auto max-w-[430px] px-[18px] pb-14 md:max-w-5xl md:px-6">
+			<main className="mx-auto w-full max-w-[430px] px-[18px] pb-14 md:max-w-none md:px-10 lg:px-14">
 				<nav className="pt-1 pb-4 text-[12px] text-[#737373]">
 					<Link to="/" className="hover:text-[#0f172a]">
 						Головна

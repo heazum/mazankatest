@@ -216,7 +216,7 @@ export default function AccountPage() {
 		<div className="min-h-screen bg-white text-[#0f172a]">
 			<SiteHeader />
 
-			<main className="mx-auto max-w-[430px] px-[16px] pt-1 pb-14 md:max-w-4xl md:px-6 md:py-6">
+			<main className="mx-auto w-full max-w-[430px] px-[16px] pt-1 pb-14 md:max-w-none md:px-10 md:py-8 lg:px-14">
 				<nav
 					aria-label="Хлібні крихти"
 					className="text-[11px] leading-[1.2] text-[#737373]"
@@ -594,7 +594,7 @@ export default function AccountPage() {
 								</div>
 							</div>
 						) : (
-							<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+							<div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 								{favorites.map((item) => (
 									<article
 										key={item.id}

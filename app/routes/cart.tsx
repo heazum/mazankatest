@@ -44,7 +44,7 @@ export default function CartPage() {
 		<div className="flex min-h-screen flex-col bg-white text-[#0f172a]">
 			<SiteHeader cartCount={count} />
 
-			<main className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-between px-[15px] pt-1 pb-6 md:max-w-3xl md:px-6 md:py-8">
+			<main className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-between px-[15px] pt-1 pb-6 md:max-w-none md:px-10 md:py-8 lg:px-14">
 				<div>
 					{/* Title: Кошик (N) */}
 					<h1 className="flex items-baseline gap-1.5 font-serif text-[30px] leading-[1.2] font-normal text-[#0f172a]">

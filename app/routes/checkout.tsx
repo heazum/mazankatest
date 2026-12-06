@@ -280,7 +280,7 @@ export default function CheckoutPage() {
 		<div className="min-h-screen bg-white text-[#0f172a]">
 			<SiteHeader cartCount={count} />
 
-			<main className="mx-auto max-w-[430px] px-[16px] pt-1 pb-12 md:max-w-5xl md:px-6 md:py-6">
+			<main className="mx-auto w-full max-w-[430px] px-[16px] pt-1 pb-12 md:max-w-none md:px-10 md:py-8 lg:px-14">
 				{/* Breadcrumbs */}
 				<nav
 					aria-label="Хлібні крихти"

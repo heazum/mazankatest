@@ -38,7 +38,7 @@ export default function Home() {
 		<div className="min-h-screen bg-white text-[#0f172a]">
 			<SiteHeader />
 
-			<main className="mx-auto max-w-[430px] px-[18px] pb-14 md:max-w-5xl md:px-6">
+			<main className="mx-auto w-full max-w-[430px] px-[18px] pb-14 md:max-w-none md:px-10 lg:px-14">
 				{/* Hero */}
 				<section className="pt-2 md:grid md:grid-cols-12 md:items-center md:gap-10 md:py-8">
 					<div className="md:col-span-6">
@@ -48,7 +48,7 @@ export default function Home() {
 								alt="Натуральна лляна подушка з вишивкою ялинки"
 								width={710}
 								height={1200}
-								className="aspect-[353/596] w-full object-cover"
+								className="aspect-[353/596] w-full object-cover md:aspect-[4/4.5] md:max-h-[78vh]"
 							/>
 						</div>
 					</div>

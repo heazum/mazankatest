@@ -101,11 +101,12 @@ function getFallbackProduct(slug: string): StorefrontProductDetail {
 			: "Дитяча лляна піжама ручної роботи з куліскою на рукавах та штанах. Натуральний льон, вибір кольору, зросту та індивідуальної вишивки.",
 		artikul: isStraight ? "MZK-PJ-002" : "MZK-PJ-001",
 		groupName: "ПІЖАМИ",
-		images: [
-			isStraight
-				? "/images/product-pajama-milk-no-drawstring-plain.png"
-				: "/images/product-pajama-milk-plain.png",
-		],
+		images: isStraight
+			? [
+					"/images/product-pajama-milk-no-drawstring-plain.png",
+					"/images/product-pajama-brown-no-drawstring.jpg",
+				]
+			: ["/images/product-pajama-milk-plain.png"],
 		hasDrawstring: !isStraight,
 		price: 4600,
 		currency: "UAH",
